@@ -63,4 +63,4 @@ jobs:
 
       - name: Scan pushed range
         if: ${{ !cancelled() }}
-        uses: chill-institute/.github/.github/actions/scan@04bad7d160da50b0509abfd5ff2e382aaf7d1aef # v1.0.0
+        uses: chill-institute/.github/.github/actions/scan@6c359a8798843c034900dd656eb3f75295239587 # v1.1.0
