@@ -148,7 +148,7 @@ jobs:
           git tag --points-at HEAD | grep -Fqx "$RELEASE_TAG"
 
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
 
@@ -169,7 +169,7 @@ jobs:
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.3
+          version: v2.20.4
           args: ${{ inputs.dry_run && 'release --clean --skip=publish' || 'release --clean' }}
           workdir: ${{ github.workspace }}
         env:
@@ -269,7 +269,7 @@ jobs:
           done
 
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
 
@@ -277,9 +277,9 @@ jobs:
         run: go run ./scripts/npm-package --dist "$RUNNER_TEMP/release" --version "$RELEASE_VERSION"
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
           package-manager-cache: false
 
       - name: Pack npm packages
