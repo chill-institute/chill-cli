@@ -28,7 +28,7 @@ mise run verify
 | Go, docs, skill, workflows | `mise run verify` ([`verify` task](./mise.toml)) | [Verify](./.github/workflows/verify.yml), [Main](./.github/workflows/main.yml) |
 | Command surface or output | `mise run smoke`, then `go run ./cmd/chilly <command> --help` and `--output json` | none |
 | Schema metadata | `mise run contracts:check` against `../chill-contracts` | Verify, Main, pinned tag |
-| Release config | Verify's `Check release config` step | Verify |
+| Release config | Verify's `Check release config` step (CI only) | Verify |
 | GoReleaser config | `goreleaser release --snapshot --clean` twice; `dist/checksums.txt` must match | none |
 | Hosted API | `mise run test:integration` ([setup](./CONTRIBUTING.md#hosted-integration)) | none |
 | Release and recovery | [Main inputs](./.github/workflows/main.yml), [release workflow](./.github/workflows/_release.yml) | Main |
