@@ -56,7 +56,7 @@ jobs:
         run: mise run contracts:check
 
       - name: Check release config
-        uses: chill-institute/.github/.github/actions/release@93f95c4118f5f25e34ac5c64f98ba3330d15f823 # v1.2.0
+        uses: chill-institute/.github/.github/actions/release@fcaa17ef5c3578a6a1af514db0f2ea26b8ac0ba5 # v1.2.1
         with:
           mode: check
 
