@@ -97,35 +97,17 @@ jobs:
         with:
           cache: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26.15.0"
-          package-manager-cache: false
-
-      - name: Install locked semantic-release
-        run: npm ci --prefix .github/release --ignore-scripts --no-audit --no-fund
-
-      - name: Mint a chill-ci token
-        id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - name: Tag next release
+        id: semantic_release
+        uses: chill-institute/.github/.github/actions/release@fcaa17ef5c3578a6a1af514db0f2ea26b8ac0ba5 # v1.2.1
         with:
           client-id: ${{ vars.CHILL_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CHILL_CI_APP_PRIVATE_KEY }}
-          owner: chill-institute
-          repositories: chill-cli
-          permission-contents: write
-
-      - name: Tag next release
-        id: semantic_release
-        run: node .github/release/release.mjs
-        env:
-          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
 
       - name: Resolve release target
         id: release_target
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.semantic_release.outputs.token }}
           NEW_RELEASE_PUBLISHED: ${{ steps.semantic_release.outputs.new_release_published }}
           NEW_RELEASE_TAG: ${{ steps.semantic_release.outputs.new_release_git_tag }}
         run: |

@@ -55,11 +55,10 @@ jobs:
           CHILLY_CONTRACTS_PROTO: ${{ github.workspace }}/.contracts/chill-contracts/proto/chill/v4/api.proto
         run: mise run contracts:check
 
-      - name: Install locked semantic-release
-        run: npm ci --prefix .github/release --ignore-scripts --no-audit --no-fund
-
-      - name: Smoke-test semantic-release
-        run: node .github/release/smoke.mjs
+      - name: Check release config
+        uses: chill-institute/.github/.github/actions/release@fcaa17ef5c3578a6a1af514db0f2ea26b8ac0ba5 # v1.2.1
+        with:
+          mode: check
 
       - name: Scan pushed range
         if: ${{ !cancelled() }}
