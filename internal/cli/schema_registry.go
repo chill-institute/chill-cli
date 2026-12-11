@@ -870,10 +870,11 @@ var typeSchemaRegistry = map[string]schemaType{
 	"chill.v4.CatalogOrigin": {
 		ID:      "chill.v4.CatalogOrigin",
 		Kind:    "type",
-		Summary: "Optional movie or TV catalog attribution for a transfer",
+		Summary: "Optional movie, TV, or binge catalog attribution for a transfer",
 		Fields: []schemaField{
 			schemaFieldFor("movies_source", "string"),
 			schemaFieldFor("tv_shows_source", "string"),
+			schemaFieldFor("binge_media_type", "string"),
 		},
 	},
 	"chill.v4.CatalogSettings": {
@@ -1020,6 +1021,7 @@ var typeSchemaRegistry = map[string]schemaType{
 			schemaFieldFor("search_result_title_behavior", "string"),
 			schemaFieldFor("sort_by", "string"),
 			schemaFieldFor("sort_direction", "string"),
+			optionalSchemaField("smart_search", "boolean"),
 		},
 	},
 	"chill.v4.TVShow": {
