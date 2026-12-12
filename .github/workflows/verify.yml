@@ -56,10 +56,10 @@ jobs:
         run: mise run contracts:check
 
       - name: Check release config
-        uses: chill-institute/.github/.github/actions/release@fcaa17ef5c3578a6a1af514db0f2ea26b8ac0ba5 # v1.2.1
+        uses: chill-institute/.github/.github/actions/release@974c4ccbb0c9bb35a93f1e147fd2862db6ad2adb # v1.2.2
         with:
           mode: check
 
       - name: Scan pushed range
         if: ${{ !cancelled() }}
-        uses: chill-institute/.github/.github/actions/scan@f12a948de7e7f1e810df0f21dabe6d016c1edc8b # v1.1.2
+        uses: chill-institute/.github/.github/actions/scan@974c4ccbb0c9bb35a93f1e147fd2862db6ad2adb # v1.2.2
