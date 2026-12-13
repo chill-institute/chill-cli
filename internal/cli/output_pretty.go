@@ -26,15 +26,39 @@ func renderWhoamiPretty(value any) (string, bool, error) {
 	return strings.Join(lines, "\n"), true, nil
 }
 
-func renderSearchPretty(value any) (string, bool, error) {
+func searchWarning(payload map[string]any, resultCount int) string {
+	_, raw, _ := fieldMapValue(payload, "indexerStats")
+	stats, _ := raw.([]any)
+	failed := 0
+	for _, item := range stats {
+		stat, _ := item.(map[string]any)
+		message, _ := stat["error"].(string)
+		if strings.TrimSpace(message) != "" {
+			failed++
+		}
+	}
+
+	switch {
+	case failed == 0:
+		return ""
+	case resultCount > 0:
+		return "Results may be incomplete. Some trackers failed."
+	case failed == len(stats):
+		return "All trackers failed. Try again later."
+	default:
+		return "Some trackers failed. Try again later."
+	}
+}
+
+func (app *appContext) renderSearchPretty(value any) (string, bool, error) {
 	payload, ok := value.(map[string]any)
 	if !ok {
 		return "", false, nil
 	}
 
 	results, ok := payload["results"].([]any)
-	if !ok {
-		return "", false, nil
+	if !ok && payload["results"] != nil {
+		return "", false, fmt.Errorf("invalid search results")
 	}
 
 	lines := []string{
@@ -44,7 +68,9 @@ func renderSearchPretty(value any) (string, bool, error) {
 		lines = append(lines, fmt.Sprintf("%s %s", dim("Query:"), query))
 	}
 
-	if len(results) == 0 {
+	if warning := searchWarning(payload, len(results)); warning != "" {
+		_, _ = fmt.Fprintln(app.stderr, warning)
+	} else if len(results) == 0 {
 		lines = append(lines, "", "No results.")
 		return strings.Join(lines, "\n"), true, nil
 	}

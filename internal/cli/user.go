@@ -555,12 +555,12 @@ func (app *appContext) writeUserRPC(call userCall, procedure string, body any, s
 		return fmt.Errorf("user rpc call: %w", err)
 	}
 	if renderer == nil {
-		renderer = prettyRendererForProcedure(procedure)
+		renderer = app.prettyRendererForProcedure(procedure)
 	}
 	return app.writeSelectedResponseBodyWithRenderer(response.Body, selection, renderer)
 }
 
-func prettyRendererForProcedure(procedure string) prettyRenderer {
+func (app *appContext) prettyRendererForProcedure(procedure string) prettyRenderer {
 	switch procedure {
 	case procedureUserGetIndexers:
 		return renderUserIndexersPretty
@@ -569,7 +569,7 @@ func prettyRendererForProcedure(procedure string) prettyRenderer {
 	case procedureUserGetUserSettings:
 		return renderUserSettingsPretty
 	case procedureUserSearch:
-		return renderSearchPretty
+		return app.renderSearchPretty
 	case procedureUserGetMovies:
 		return renderMoviesPretty
 	case procedureUserGetTVShows:

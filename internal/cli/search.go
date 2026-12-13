@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/chill-institute/chill-cli/v2/pkg/chill"
@@ -74,9 +75,22 @@ func runSearch(app *appContext, query string, indexerID string, fields string) e
 		token,
 	)
 	if err != nil {
-		return fmt.Errorf("search: %w", err)
+		err = fmt.Errorf("search: %w", err)
+		if wantsJSONOutput(app.opts.output) {
+			return err
+		}
+		failure := classifyError(err)
+		switch {
+		case failure.Kind == errorKindAuth:
+			failure.Message = "Search requires authentication. Run chilly auth login."
+		case failure.StatusCode == http.StatusBadRequest:
+			failure.Message = "Search rejected. Check the query and indexer ID."
+		default:
+			failure.Message = "Search failed. Try again later."
+		}
+		return failure
 	}
-	return app.writeSelectedResponseBodyWithRenderer(response.Body, selection, renderSearchPretty)
+	return app.writeSelectedResponseBodyWithRenderer(response.Body, selection, app.renderSearchPretty)
 }
 
 func normalizeIndexerID(raw string) (string, error) {

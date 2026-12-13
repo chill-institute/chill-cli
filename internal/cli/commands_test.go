@@ -376,6 +376,76 @@ func TestSearchCommandContract(t *testing.T) {
 	}
 }
 
+func TestSearchOutcomes(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		status      int
+		body        string
+		wantRow     string
+		wantWarning string
+		code        exitCode
+	}{
+		{"miss", 200, `{"results":[],"indexerStats":[{"error":"  "}]}`, "No results.", "", exitCodeSuccess},
+		{"complete", 200, `{"results":[{"title":"Dune"}]}`, "1. Dune", "", exitCodeSuccess},
+		{"partial", 200, `{"results":[{"title":"Dune"}],"indexerStats":[{"id":"a"},{"error":"diagnostic"}]}`, "1. Dune", "Results may be incomplete. Some trackers failed.", exitCodeSuccess},
+		{"partial without rows", 200, `{"results":[],"indexer_stats":[{"id":"a"},{"error":"diagnostic"}]}`, "", "Some trackers failed. Try again later.", exitCodeSuccess},
+		{"all failed", 200, `{"results":[],"indexerStats":[{"error":"diagnostic"},{"error":"timed out"}]}`, "", "All trackers failed. Try again later.", exitCodeSuccess},
+		{"omitted results", 200, `{"indexerStats":[{"error":"diagnostic"}]}`, "", "All trackers failed. Try again later.", exitCodeSuccess},
+		{"invalid query", 400, `{"code":"invalid_argument","message":"diagnostic"}`, "", "Search rejected. Check the query and indexer ID.", exitCodeAPI},
+		{"rpc failure", 503, `{"code":"unavailable","message":"diagnostic"}`, "", "Search failed. Try again later.", exitCodeAPI},
+		{"authentication", 401, `{"code":"unauthenticated","message":"diagnostic"}`, "", "Search requires authentication. Run chilly auth login.", exitCodeAuth},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			app := failoverTestApp(t, server.URL)
+			for _, command := range [][]string{{"search"}, {"user", "search"}} {
+				args := append([]string{"--config", app.opts.configPath, "--output", "pretty"}, command...)
+				var stdout, stderr bytes.Buffer
+				code := Run(append(args, "--query", "dune"), nil, &stdout, &stderr)
+				out, warning := stripANSI(stdout.String()), stripANSI(stderr.String())
+				if code != int(tc.code) || strings.TrimSpace(warning) != tc.wantWarning {
+					t.Errorf("%v: exit %d, stderr %q; want %d, %q", command, code, warning, tc.code, tc.wantWarning)
+				}
+				if !strings.Contains(out, tc.wantRow) || strings.Contains(out, "diagnostic") ||
+					(tc.wantWarning != "" && strings.Contains(out, "No results.")) {
+					t.Errorf("%v: exit %d, stdout %q, stderr %q", command, code, out, warning)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchTrackerFailuresKeepMachineOutput(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[],"indexerStats":[{"error":"timeout"}]}`))
+	}))
+	defer server.Close()
+	app := failoverTestApp(t, server.URL)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, `{"indexerStats":[{"error":"timeout"}],"results":[]}`},
+		{[]string{"--output", "json", "--fields", "results.title"}, `{"results":[]}`},
+		{[]string{"--output", "ndjson"}, `{"context":{},"index":0,"item":{"error":"timeout"},"path":"indexerStats"}`},
+	} {
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"--config", app.opts.configPath, "search", "--query", "dune"}, tc.args...)
+		if code := Run(args, nil, &stdout, &stderr); code != 0 || stdout.String() != tc.want+"\n" || stderr.Len() != 0 {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", tc.args, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func TestSettingsSetAndGetAPIBaseURL(t *testing.T) {
 	t.Parallel()
 
