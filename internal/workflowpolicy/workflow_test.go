@@ -25,17 +25,20 @@ type workflow struct {
 }
 
 type job struct {
-	Needs yaml.Node `yaml:"needs"`
-	If    string    `yaml:"if"`
-	Uses  string    `yaml:"uses"`
-	Steps []step    `yaml:"steps"`
+	With  map[string]string `yaml:"with"`
+	Needs yaml.Node         `yaml:"needs"`
+	If    string            `yaml:"if"`
+	Uses  string            `yaml:"uses"`
+	Steps []step            `yaml:"steps"`
 }
 
 type step struct {
-	Uses string            `yaml:"uses"`
-	Run  string            `yaml:"run"`
-	With map[string]any    `yaml:"with"`
-	Env  map[string]string `yaml:"env"`
+	If              string            `yaml:"if"`
+	ContinueOnError bool              `yaml:"continue-on-error"`
+	Uses            string            `yaml:"uses"`
+	Run             string            `yaml:"run"`
+	With            map[string]any    `yaml:"with"`
+	Env             map[string]string `yaml:"env"`
 }
 
 func workflows(t *testing.T) map[string]workflow {
@@ -148,5 +151,40 @@ func TestVerificationRequiresPinnedContracts(t *testing.T) {
 	release := all["main.yml"].Jobs["release"]
 	if !slices.Contains(names(release.Needs), "verify") || !strings.Contains(release.If, "needs.verify.result == 'success'") {
 		t.Fatal("release must require successful verification")
+	}
+}
+
+func TestReleaseBuildGates(t *testing.T) {
+	all := workflows(t)
+	release := all["_release.yml"].Jobs
+	build := release["build"]
+	if build.If != "${{ needs.resolve.outputs.published == 'false' }}" ||
+		!strings.Contains(release["downstream"].If, "needs.resolve.outputs.published == 'true' && needs.build.result == 'skipped'") {
+		t.Fatal("immutable releases must go directly to downstream repair")
+	}
+	if all["main.yml"].Jobs["publish"].With["verify"] != "${{ github.event_name == 'workflow_dispatch' }}" {
+		t.Fatal("manual recovery must verify the release commit")
+	}
+	var parity, packaged, smoked, published bool
+	for _, s := range build.Steps {
+		switch {
+		case s.Run == "mise run contracts:check":
+			parity = s.If == "${{ inputs.verify }}" && s.Env["CHILLY_CONTRACTS_PROTO"] != "" && !s.ContinueOnError
+		case strings.HasPrefix(s.Uses, "goreleaser/goreleaser-action@"):
+			if !parity {
+				t.Fatal("recovery must check contract parity before packaging")
+			}
+			packaged = true
+		case strings.Contains(s.Run, `release-proof" smoke`):
+			smoked = packaged && s.If == "" && !s.ContinueOnError && s.Env["RELEASE_VERSION"] == "${{ needs.resolve.outputs.version }}"
+		case strings.Contains(s.Run, "--draft=false"):
+			if !smoked {
+				t.Fatal("publication must follow a successful smoke test of the packaged version")
+			}
+			published = true
+		}
+	}
+	if !published {
+		t.Fatal("no draft publication found")
 	}
 }
