@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/chill-institute/chill-cli/v2/pkg/config"
@@ -295,7 +297,7 @@ func TestSearchCommandFieldsFiltersResponse(t *testing.T) {
 	t.Parallel()
 
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		_, _ = writer.Write([]byte(`{"results":[{"title":"Dune","magnetLink":"magnet:?xt=urn:btih:dune","size":"1.4 GB"}],"request_id":"req-123"}`))
+		_, _ = writer.Write([]byte(`{"results":[{"title":"Dune","link":"magnet:?xt=urn:btih:dune","size":"1.4 GB"}],"request_id":"req-123"}`))
 	}))
 	defer server.Close()
 
@@ -338,44 +340,38 @@ func TestSearchCommandFieldsFiltersResponse(t *testing.T) {
 	if first["title"] != "Dune" {
 		t.Fatalf("first.title = %v", first["title"])
 	}
-	if _, ok := first["magnetLink"]; ok {
-		t.Fatalf("unexpected magnetLink in %#v", first)
+	if _, ok := first["link"]; ok {
+		t.Fatalf("unexpected link in %#v", first)
 	}
 }
 
-func TestSearchCommandPrettyOutputShowsReadableSummary(t *testing.T) {
+func TestSearchCommandContract(t *testing.T) {
 	t.Parallel()
-
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		_, _ = writer.Write([]byte(`{"query":"dune","results":[{"title":"Dune","magnetLink":"magnet:?xt=urn:btih:dune","size":"1.4 GB","seeders":120}]}`))
-	}))
-	defer server.Close()
-
-	configPath := filepath.Join(t.TempDir(), "config.json")
-	store, err := config.NewStore(configPath)
-	if err != nil {
-		t.Fatalf("NewStore() error = %v", err)
-	}
-	if err := store.Save(config.Config{APIBaseURL: server.URL, AuthToken: "saved-token"}); err != nil {
-		t.Fatalf("Save() error = %v", err)
-	}
-
-	stdout := &bytes.Buffer{}
-	command := newSearchCommand(&appContext{
-		opts:   &appOptions{configPath: configPath, output: outputPretty},
-		stdin:  strings.NewReader(""),
-		stdout: stdout,
-		stderr: &bytes.Buffer{},
-	})
-	command.SetArgs([]string{"--query", "dune"})
-	if err := command.Execute(); err != nil {
-		t.Fatalf("Execute() error = %v", err)
-	}
-
-	rendered := stripANSI(stdout.String())
-	for _, expected := range []string{"Results: 1", "Query: dune", "1. Dune", "Size: 1.4 GB", "Magnet: magnet:?xt=urn:btih:dune"} {
-		if !strings.Contains(rendered, expected) {
-			t.Fatalf("pretty output missing %q in %q", expected, rendered)
+	for _, stats := range []string{`[]`, `[{"id":"a","resultCount":1},{"id":"b","error":"timeout"}]`} {
+		fixture := `{"query":"dune","results":[{"title":"Dune","source":"Display","indexer":"a","link":"magnet:?xt=urn:btih:dune","size":"123","seeders":"120"},{"title":"Dune HD","indexer":"fallback","link":"https://example.org/release"}],"indexerStats":` + stats + `}`
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(fixture))
+		}))
+		defer server.Close()
+		app := failoverTestApp(t, server.URL)
+		for _, mode := range []string{outputJSON, outputPretty} {
+			var stdout, stderr bytes.Buffer
+			if code := Run([]string{"--config", app.opts.configPath, "search", "--query", "dune", "--output", mode}, nil, &stdout, &stderr); code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr.String())
+			}
+			if mode == outputJSON {
+				var got, want any
+				if json.Unmarshal(stdout.Bytes(), &got) != nil || json.Unmarshal([]byte(fixture), &want) != nil || !reflect.DeepEqual(got, want) {
+					t.Fatalf("changed search JSON: %s", stdout.String())
+				}
+				continue
+			}
+			rendered := stripANSI(stdout.String())
+			for _, expected := range []string{"Results: 2", "Query: dune", "1. Dune", "Size: 123", "Source: Display", "Source: fallback", "Link: magnet:?xt=urn:btih:dune", "Link: https://example.org/release"} {
+				if !strings.Contains(rendered, expected) {
+					t.Errorf("missing %q in %q", expected, rendered)
+				}
+			}
 		}
 	}
 }
@@ -1711,5 +1707,100 @@ func TestUserProfilePrettyOutputShowsReadableSummary(t *testing.T) {
 
 	if !strings.Contains(stripANSI(stdout.String()), "Username: dunefan") {
 		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestPatchKeepsOriginalProfile(t *testing.T) {
+	for _, args := range [][]string{{"settings", "set", "exact-search", "true"}, {"download-folder", "set", "42"}, {"download-folder", "clear"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			var saves atomic.Int32
+			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Error("request reached replacement account")
+				w.WriteHeader(http.StatusForbidden)
+			}))
+			defer other.Close()
+			app := failoverTestApp(t, other.URL)
+			original := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Authorization") != "Bearer test-token" {
+					t.Error("account changed")
+				}
+				switch r.URL.Path {
+				case "/v4/" + procedureUserGetUserSettings:
+					if err := app.saveConfig(config.Config{APIBaseURL: other.URL, AuthToken: "replacement"}); err != nil {
+						t.Error(err)
+					}
+				case "/v4/" + procedureUserSaveUserSettings:
+					saves.Add(1)
+				default:
+					t.Errorf("unexpected request %s", r.URL.Path)
+				}
+				_, _ = w.Write([]byte(`{"search":{},"catalog":{},"download":{"folderId":"7"}}`))
+			}))
+			defer original.Close()
+			if err := app.saveConfig(config.Config{APIBaseURL: original.URL, AuthToken: "test-token"}); err != nil {
+				t.Fatal(err)
+			}
+			cmd := newUserCommand(app)
+			cmd.SetArgs(args)
+			if err := cmd.Execute(); err != nil || saves.Load() != 1 {
+				t.Fatalf("original saves=%d, err=%v", saves.Load(), err)
+			}
+		})
+	}
+}
+
+func TestFolderIDOnWire(t *testing.T) {
+	for _, command := range []string{"settings", "download-folder"} {
+		for _, tc := range []struct {
+			id       string
+			valid    bool
+			trailing string
+		}{
+			{"9007199254740993", true, ""}, {"9223372036854775807", true, ""},
+			{"9223372036854775808", false, ""}, {"-1", false, ""}, {"1.5", false, ""},
+			{"9007199254740993.1", false, ""}, {"42", false, " {}"},
+		} {
+			id := tc.id
+			t.Run(command+"/"+id, func(t *testing.T) {
+				var calls atomic.Int32
+				var saves atomic.Int32
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls.Add(1)
+					if r.URL.Path == "/v4/"+procedureUserSaveUserSettings {
+						var body struct {
+							Settings struct{ Download struct{ FolderID string } }
+						}
+						if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+							t.Error(err)
+						}
+						saves.Add(1)
+						if got := body.Settings.Download.FolderID; got != id {
+							t.Errorf("sent %s, want %s", got, id)
+						}
+					}
+					_, _ = w.Write([]byte(`{"search":{},"catalog":{},"download":{}}`))
+				}))
+				defer server.Close()
+				raw := `{"search":{},"catalog":{},"download":{"folderId":` + id + `}}`
+				raw += tc.trailing
+				cmd := newUserCommand(failoverTestApp(t, server.URL))
+				cmd.SilenceUsage = true
+				cmd.SilenceErrors = true
+				cmd.SetArgs([]string{command, "set", "--json", raw})
+				err := cmd.Execute()
+				if !tc.valid {
+					if err == nil || calls.Load() != 0 {
+						t.Fatalf("invalid input: calls=%d err=%v", calls.Load(), err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if saves.Load() != 1 {
+					t.Fatalf("saves=%d", saves.Load())
+				}
+			})
+		}
 	}
 }

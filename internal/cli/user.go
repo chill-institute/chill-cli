@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
@@ -465,11 +464,8 @@ func normalizeDownloadFolderJSONValue(value any, allowNull bool) (any, error) {
 			return nil, err
 		}
 		return strconv.FormatInt(id, 10), nil
-	case float64:
-		if math.IsNaN(typed) || math.IsInf(typed, 0) || typed != math.Trunc(typed) || typed < 0 || typed > math.MaxInt64 {
-			return nil, usageError("invalid_json_payload", "download.folderId must be a non-negative integer")
-		}
-		return strconv.FormatInt(int64(typed), 10), nil
+	case json.Number:
+		return normalizeDownloadFolderJSONValue(typed.String(), allowNull)
 	default:
 		if allowNull {
 			return nil, usageError("invalid_json_payload", "download.folderId must be a non-negative integer or null")
@@ -478,7 +474,9 @@ func normalizeDownloadFolderJSONValue(value any, allowNull bool) (any, error) {
 	}
 }
 
-func loadCurrentUserSettings(app *appContext) (map[string]any, error) {
+type userCall func(string, any) (rpc.CallResponse, error)
+
+func (app *appContext) userCall() (userCall, error) {
 	cfg, err := app.loadConfig()
 	if err != nil {
 		return nil, err
@@ -488,14 +486,14 @@ func loadCurrentUserSettings(app *appContext) (map[string]any, error) {
 		return nil, err
 	}
 
-	response, err := app.callRPC(
-		context.Background(),
-		cfg,
-		procedureUserGetUserSettings,
-		map[string]any{},
-		rpc.AuthUser,
-		token,
-	)
+	client := app.rpcClient(cfg)
+	return func(procedure string, body any) (rpc.CallResponse, error) {
+		return app.callWithClient(context.Background(), client, procedure, body, rpc.AuthUser, token)
+	}, nil
+}
+
+func loadCurrentUserSettings(call userCall) (map[string]any, error) {
+	response, err := call(procedureUserGetUserSettings, map[string]any{})
 	if err != nil {
 		return nil, fmt.Errorf("load current user settings: %w", err)
 	}
@@ -517,12 +515,16 @@ func runUserSettingsPatch(app *appContext, commandID string, patch userSettingsP
 		})
 	}
 
-	currentSettings, err := loadCurrentUserSettings(app)
+	call, err := app.userCall()
+	if err != nil {
+		return err
+	}
+	currentSettings, err := loadCurrentUserSettings(call)
 	if err != nil {
 		return err
 	}
 	request := map[string]any{"settings": applyUserSettingsPatch(currentSettings, patch)}
-	return runUserRPC(app, procedureUserSaveUserSettings, request)
+	return app.writeUserRPC(call, procedureUserSaveUserSettings, request, nil, nil)
 }
 
 func normalizeFolderID(raw string) (int64, error) {
@@ -540,23 +542,15 @@ func runUserRPCWithFields(app *appContext, procedure string, body any, selection
 }
 
 func runUserRPCWithRenderer(app *appContext, procedure string, body any, selection *fieldSelection, renderer prettyRenderer) error {
-	cfg, err := app.loadConfig()
+	call, err := app.userCall()
 	if err != nil {
 		return err
 	}
-	token, err := app.userToken(cfg)
-	if err != nil {
-		return err
-	}
+	return app.writeUserRPC(call, procedure, body, selection, renderer)
+}
 
-	response, err := app.callRPC(
-		context.Background(),
-		cfg,
-		procedure,
-		body,
-		rpc.AuthUser,
-		token,
-	)
+func (app *appContext) writeUserRPC(call userCall, procedure string, body any, selection *fieldSelection, renderer prettyRenderer) error {
+	response, err := call(procedure, body)
 	if err != nil {
 		return fmt.Errorf("user rpc call: %w", err)
 	}

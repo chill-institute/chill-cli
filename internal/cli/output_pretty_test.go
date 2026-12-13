@@ -94,12 +94,12 @@ func TestRenderSearchPretty(t *testing.T) {
 	results := make([]any, 0, 11)
 	for index := range 11 {
 		results = append(results, map[string]any{
-			"title":       fmt.Sprintf("Result %d", index+1),
-			"indexerName": "YTS",
-			"size":        "1.4 GB",
-			"seeders":     float64(index + 1),
-			"peers":       float64(index + 2),
-			"magnetLink":  "magnet:?xt=urn:btih:test",
+			"title":   fmt.Sprintf("Result %d", index+1),
+			"source":  "YTS",
+			"size":    "1.4 GB",
+			"seeders": float64(index + 1),
+			"peers":   float64(index + 2),
+			"link":    "magnet:?xt=urn:btih:test",
 		})
 	}
 
@@ -117,7 +117,7 @@ func TestRenderSearchPretty(t *testing.T) {
 		"Results: 11",
 		"Query: dune",
 		"1. Result 1",
-		"Indexer: YTS",
+		"Source: YTS",
 		"Seeds: 1",
 		"Peers: 2",
 		"10. Result 10",

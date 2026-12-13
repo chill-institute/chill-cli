@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/chill-institute/chill-cli/v2/pkg/config"
@@ -259,28 +259,17 @@ func normalizeSettingsKey(raw string) (string, error) {
 }
 
 func normalizeAPIBaseURLList(raw string) (string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return "", usageError("empty_api_base_url", "api-base-url cannot be empty")
-	}
-	parts := strings.Split(raw, ",")
-	normalized := make([]string, 0, len(parts))
-	for _, part := range parts {
-		baseURL, err := normalizeAPIBaseURL(part)
-		if err != nil {
-			return "", err
-		}
-		if !slices.Contains(normalized, baseURL) {
-			normalized = append(normalized, baseURL)
-		}
-	}
-	return config.JoinAPIBaseURLs(normalized), nil
+	return apiBaseURLResult(config.NormalizeAPIBaseURLList(raw))
 }
 
 func normalizeAPIBaseURL(raw string) (string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return "", usageError("empty_api_base_url", "api-base-url cannot be empty")
+	return apiBaseURLResult(config.NormalizeAPIBaseURL(raw))
+}
+
+func apiBaseURLResult(normalized string, err error) (string, error) {
+	if errors.Is(err, config.ErrEmptyAPIBaseURL) {
+		return "", wrapUsageError("empty_api_base_url", err)
 	}
-	normalized, err := config.NormalizeAPIBaseURL(raw)
 	if err != nil {
 		return "", wrapUsageError("invalid_api_base_url", err)
 	}

@@ -62,11 +62,11 @@ func renderSearchPretty(value any) (string, bool, error) {
 
 		lines = append(lines, "")
 		lines = append(lines, bold(fmt.Sprintf("%d. %s", index+1, title)))
-		lines = appendDetailLine(lines, "Indexer", result, "indexerName", "indexer_name")
+		lines = appendDetailLine(lines, "Source", result, "source", "indexer")
 		lines = appendDetailLine(lines, "Size", result, "size")
 		lines = appendDetailLine(lines, "Seeds", result, "seeders", "seeds")
 		lines = appendDetailLine(lines, "Peers", result, "peers", "leechers")
-		lines = appendDetailLine(lines, "Magnet", result, "magnetLink", "magnet_link")
+		lines = appendDetailLine(lines, "Link", result, "link")
 	}
 	if len(results) > maxPrettyListItems {
 		lines = append(lines, "")

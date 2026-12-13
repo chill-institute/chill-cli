@@ -193,13 +193,17 @@ func (app *appContext) callRPC(
 	authMode rpc.AuthMode,
 	authToken string,
 ) (rpc.CallResponse, error) {
+	return app.callWithClient(ctx, app.rpcClient(cfg), procedure, body, authMode, authToken)
+}
+
+func (app *appContext) callWithClient(ctx context.Context, client *rpc.Client, procedure string, body any, authMode rpc.AuthMode, authToken string) (rpc.CallResponse, error) {
 	var response rpc.CallResponse
 	err := app.withProgress(func() error {
 		var callErr error
 		callCtx, cancel := app.rpcCallContext(ctx)
 		defer cancel()
 
-		response, callErr = app.rpcClient(cfg).Call(callCtx, rpc.CallRequest{
+		response, callErr = client.Call(callCtx, rpc.CallRequest{
 			Procedure: procedure,
 			Body:      body,
 			AuthMode:  authMode,
