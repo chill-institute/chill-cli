@@ -39,7 +39,7 @@ func TestPrettyRenderersEscapeUntrustedControls(t *testing.T) {
 	}{
 		{
 			name:   "search result",
-			render: renderSearchPretty,
+			render: (&appContext{}).renderSearchPretty,
 			value: map[string]any{
 				"query": "dune\nspoofed",
 				"results": []any{map[string]any{
@@ -103,7 +103,7 @@ func TestRenderSearchPretty(t *testing.T) {
 		})
 	}
 
-	rendered, ok, err := renderSearchPretty(map[string]any{
+	rendered, ok, err := (&appContext{}).renderSearchPretty(map[string]any{
 		"query":   "dune",
 		"results": results,
 	})
@@ -135,7 +135,7 @@ func TestRenderSearchPretty(t *testing.T) {
 func TestRenderSearchPrettyEmptyResults(t *testing.T) {
 	t.Parallel()
 
-	rendered, ok, err := renderSearchPretty(map[string]any{
+	rendered, ok, err := (&appContext{}).renderSearchPretty(map[string]any{
 		"results": []any{},
 	})
 	if err != nil {

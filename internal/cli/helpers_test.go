@@ -176,6 +176,7 @@ func TestNormalizeIDsAndRendererMapping(t *testing.T) {
 		t.Fatalf("normalizeTransferID(42) = %d, %v", value, err)
 	}
 
+	prettyRendererForProcedure := (&appContext{}).prettyRendererForProcedure
 	if prettyRendererForProcedure(procedureUserGetIndexers) == nil {
 		t.Fatal("prettyRendererForProcedure(indexers) = nil")
 	}
