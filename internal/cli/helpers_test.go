@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -16,10 +17,10 @@ func TestNormalizeDownloadFolderJSONValue(t *testing.T) {
 		wantErr   bool
 	}{
 		{name: "string", value: "42", want: "42"},
-		{name: "float", value: float64(42), want: "42"},
+		{name: "number", value: json.Number("42"), want: "42"},
 		{name: "null allowed", value: nil, allowNull: true, want: nil},
-		{name: "negative", value: float64(-1), wantErr: true},
-		{name: "fraction", value: float64(1.5), wantErr: true},
+		{name: "negative", value: json.Number("-1"), wantErr: true},
+		{name: "fraction", value: json.Number("1.5"), wantErr: true},
 		{name: "null disallowed", value: nil, wantErr: true},
 		{name: "unsupported type", value: true, allowNull: true, wantErr: true},
 	}

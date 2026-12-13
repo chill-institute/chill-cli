@@ -343,7 +343,11 @@ func (client Client) callHost(ctx context.Context, baseURL string, procedure str
 		return CallResponse{}, hostAnswered, err
 	}
 
-	httpResponse, err := client.httpClient.Do(httpRequest)
+	httpClient := *client.httpClient
+	if !req.ReadOnly {
+		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	httpResponse, err := httpClient.Do(httpRequest)
 	if err != nil {
 		reach := hostAnswered
 		if httpResponse == nil {
@@ -363,6 +367,14 @@ func (client Client) callHost(ctx context.Context, baseURL string, procedure str
 		BaseURL:    baseURL,
 		StatusCode: httpResponse.StatusCode,
 		RequestID:  strings.TrimSpace(httpResponse.Header.Get("X-Request-Id")),
+	}
+	if !req.ReadOnly && callResponse.StatusCode >= 300 && callResponse.StatusCode < 400 {
+		return CallResponse{}, hostAnswered, APIError{
+			StatusCode: callResponse.StatusCode,
+			RequestID:  callResponse.RequestID,
+			Code:       "write_redirect",
+			Message:    "Refused to repeat a write after a redirect. Check the result before retrying.",
+		}
 	}
 	reach := hostAnswered
 	if isGatewayUnavailable(callResponse.StatusCode) {

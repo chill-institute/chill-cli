@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -69,6 +70,7 @@ func TestCallRejectsRedirectThatChangesAPIOrigin(t *testing.T) {
 
 	client := NewClient(server.URL, server.Client())
 	_, err := client.Call(context.Background(), CallRequest{
+		ReadOnly:  true,
 		Procedure: "chill.v4.UserService/GetUserProfile",
 		AuthMode:  AuthUser,
 		AuthToken: "test-token",
@@ -101,6 +103,7 @@ func TestCallRejectsRedirectThatChangesAPIAuthority(t *testing.T) {
 
 	client := NewClient(source.URL, source.Client())
 	_, err := client.Call(context.Background(), CallRequest{
+		ReadOnly:  true,
 		Procedure: "chill.v4.UserService/GetUserProfile",
 		AuthMode:  AuthUser,
 		AuthToken: "test-token",
@@ -112,6 +115,28 @@ func TestCallRejectsRedirectThatChangesAPIAuthority(t *testing.T) {
 	case <-redirected:
 		t.Fatal("cross-authority redirect target received a request")
 	default:
+	}
+}
+
+func TestWriteRefusesRedirect(t *testing.T) {
+	for _, status := range []int{307, 308} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if calls.Add(1) == 1 {
+					if r.Method != http.MethodPost {
+						t.Errorf("method %s", r.Method)
+					}
+					w.Header().Set("Location", "/repeat")
+					w.WriteHeader(status)
+				}
+			}))
+			defer server.Close()
+			_, err := NewClient(server.URL, nil).Call(t.Context(), CallRequest{AuthMode: AuthUser, AuthToken: "test-token", Procedure: "chill.v4.UserService/AddTransfer", Body: map[string]string{"url": "https://example.org/file"}})
+			if calls.Load() != 1 || err == nil || !strings.Contains(err.Error(), "redirect") {
+				t.Fatalf("calls=%d err=%v", calls.Load(), err)
+			}
+		})
 	}
 }
 
@@ -133,6 +158,7 @@ func TestCallAllowsSameOriginRedirect(t *testing.T) {
 
 	client := NewClient(server.URL, server.Client())
 	response, err := client.Call(context.Background(), CallRequest{
+		ReadOnly:  true,
 		Procedure: "chill.v4.UserService/GetUserProfile",
 		AuthMode:  AuthUser,
 		AuthToken: "test-token",

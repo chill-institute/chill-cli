@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"strings"
@@ -13,10 +14,15 @@ func (app *appContext) decodeJSONObjectFlag(raw string, flagName string) (map[st
 	}
 
 	var value any
-	if err := json.Unmarshal(payload, &value); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
 		return nil, usageError("invalid_json_payload", "parse %s payload: %v", flagName, err)
 	}
 
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return nil, usageError("invalid_json_payload", "%s requires a single JSON object", flagName)
+	}
 	object, ok := value.(map[string]any)
 	if !ok {
 		return nil, usageError("invalid_json_payload", "%s payload must be a JSON object", flagName)

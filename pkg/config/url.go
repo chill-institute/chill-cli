@@ -1,16 +1,35 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 )
+
+var ErrEmptyAPIBaseURL = errors.New("api-base-url cannot be empty")
+
+// NormalizeAPIBaseURLList validates every endpoint and preserves failover order.
+func NormalizeAPIBaseURLList(raw string) (string, error) {
+	var urls []string
+	for part := range strings.SplitSeq(raw, apiBaseURLSep) {
+		baseURL, err := NormalizeAPIBaseURL(part)
+		if err != nil {
+			return "", err
+		}
+		if !slices.Contains(urls, baseURL) {
+			urls = append(urls, baseURL)
+		}
+	}
+	return JoinAPIBaseURLs(urls), nil
+}
 
 func NormalizeAPIBaseURL(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return "", fmt.Errorf("api-base-url cannot be empty")
+		return "", ErrEmptyAPIBaseURL
 	}
 
 	parsed, err := url.Parse(trimmed)

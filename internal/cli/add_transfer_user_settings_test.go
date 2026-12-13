@@ -3,11 +3,8 @@ package cli
 import (
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/chill-institute/chill-cli/v2/pkg/config"
 )
 
 func TestBuildAddTransferRequest(t *testing.T) {
@@ -95,16 +92,11 @@ func TestLoadCurrentUserSettings(t *testing.T) {
 		}))
 		defer server.Close()
 
-		configPath := filepath.Join(t.TempDir(), "config.json")
-		store, err := config.NewStore(configPath)
+		call, err := failoverTestApp(t, server.URL).userCall()
 		if err != nil {
-			t.Fatalf("NewStore() error = %v", err)
+			t.Fatal(err)
 		}
-		if err := store.Save(config.Config{APIBaseURL: server.URL, AuthToken: "saved-token"}); err != nil {
-			t.Fatalf("Save() error = %v", err)
-		}
-
-		settings, err := loadCurrentUserSettings(&appContext{opts: &appOptions{configPath: configPath, output: outputJSON}})
+		settings, err := loadCurrentUserSettings(call)
 		if err != nil {
 			t.Fatalf("loadCurrentUserSettings() error = %v", err)
 		}
@@ -121,16 +113,11 @@ func TestLoadCurrentUserSettings(t *testing.T) {
 		}))
 		defer server.Close()
 
-		configPath := filepath.Join(t.TempDir(), "config.json")
-		store, err := config.NewStore(configPath)
+		call, err := failoverTestApp(t, server.URL).userCall()
 		if err != nil {
-			t.Fatalf("NewStore() error = %v", err)
+			t.Fatal(err)
 		}
-		if err := store.Save(config.Config{APIBaseURL: server.URL, AuthToken: "saved-token"}); err != nil {
-			t.Fatalf("Save() error = %v", err)
-		}
-
-		if _, err := loadCurrentUserSettings(&appContext{opts: &appOptions{configPath: configPath, output: outputJSON}}); err == nil {
+		if _, err := loadCurrentUserSettings(call); err == nil {
 			t.Fatal("loadCurrentUserSettings() error = nil, want decode error")
 		}
 	})
