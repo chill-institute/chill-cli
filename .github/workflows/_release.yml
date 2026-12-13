@@ -156,6 +156,31 @@ jobs:
         if: ${{ inputs.verify }}
         run: mise run verify
 
+      - name: Build release checks from the workflow revision
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release-tools" "$WORKFLOW_SHA"
+          go -C "$RUNNER_TEMP/release-tools" build -o "$RUNNER_TEMP/release-proof" ./scripts/release-proof
+
+      - name: Fetch the contracts pinned by the release commit
+        if: ${{ inputs.verify }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pin="$("$RUNNER_TEMP/release-proof" contracts-pin)"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/chill-institute/chill-contracts/contents/proto/chill/v4/api.proto?ref=$pin" \
+            > "$RUNNER_TEMP/api.proto"
+
+      - name: Verify API contract parity
+        if: ${{ inputs.verify }}
+        env:
+          CHILLY_CONTRACTS_PROTO: ${{ runner.temp }}/api.proto
+        run: mise run contracts:check
+
       - name: Mint a chill-ci token
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -202,6 +227,11 @@ jobs:
             sort -k2 >"$RUNNER_TEMP/release-assets"
           test "$(wc -l <"$RUNNER_TEMP/expected-assets" | tr -d ' ')" = 7
           diff -u "$RUNNER_TEMP/expected-assets" "$RUNNER_TEMP/release-assets"
+
+      - name: Smoke-test the native archive
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: '"$RUNNER_TEMP/release-proof" smoke "$RELEASE_VERSION"'
 
       - name: Publish immutable release
         if: ${{ !inputs.dry_run }}
