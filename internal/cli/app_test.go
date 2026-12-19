@@ -329,8 +329,6 @@ func TestNormalizeJSONSupportsNDJSONArrays(t *testing.T) {
 func TestNormalizeJSONEscapesTerminalControlRunes(t *testing.T) {
 	t.Parallel()
 
-	// A hosted title carrying a C1 OSC 52 clipboard write, NEL, bidi and
-	// zero-width format characters, and an astral format character.
 	raw := []byte(`{"results":[{"title":"x\u009d52;c;cA==\u009cy\u0085\u202e\u200b\ud834\udd73 Dune — 日本語"}]}`)
 	const escapedTitle = `x\u009d52;c;cA==\u009cy\u0085\u202e\u200b\ud834\udd73 Dune — 日本語`
 

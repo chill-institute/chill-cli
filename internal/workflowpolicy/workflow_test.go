@@ -68,7 +68,6 @@ func workflows(t *testing.T) map[string]workflow {
 	return out
 }
 
-// names returns the values of a scalar or sequence node, or the keys of a mapping node.
 func names(node yaml.Node) []string {
 	var out []string
 	switch node.Kind {

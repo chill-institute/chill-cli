@@ -21,7 +21,6 @@ func TestMainInvokesExitWithRunResult(t *testing.T) {
 
 	main()
 
-	// An unknown command is a usage error, so main must forward os.Args and its exit code.
 	if called != 2 {
 		t.Fatalf("exit code = %d, want 2", called)
 	}

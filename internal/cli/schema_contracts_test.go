@@ -19,8 +19,6 @@ type protoField struct {
 func TestLocalSchemaMatchesContractsProto(t *testing.T) {
 	t.Parallel()
 
-	// The proto lives outside this module, where Go's test cache does not
-	// look, so only `mise run contracts:check` (with -count=1) names it.
 	path := strings.TrimSpace(os.Getenv("CHILLY_CONTRACTS_PROTO"))
 	if path == "" {
 		t.Skip("CHILLY_CONTRACTS_PROTO is unset; run mise run contracts:check")

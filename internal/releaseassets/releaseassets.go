@@ -1,5 +1,3 @@
-// Package releaseassets reads the archives and checksum manifest of a chilly
-// GitHub release.
 package releaseassets
 
 import (
@@ -20,8 +18,6 @@ var (
 	digestPattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// NormalizeVersion strips a leading "v" and rejects anything that is not a
-// release version.
 func NormalizeVersion(version string) (string, error) {
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if !versionPattern.MatchString(version) {
@@ -30,8 +26,6 @@ func NormalizeVersion(version string) (string, error) {
 	return version, nil
 }
 
-// ArchiveName returns the release archive name GoReleaser produces for a
-// platform.
 func ArchiveName(version, goos, goarch string) string {
 	ext := "tar.gz"
 	if goos == "windows" {
@@ -40,15 +34,12 @@ func ArchiveName(version, goos, goarch string) string {
 	return fmt.Sprintf("chilly_%s_%s_%s.%s", version, goos, goarch, ext)
 }
 
-// ArchiveURL returns the download URL of a release archive.
 func ArchiveURL(version, name string) string {
 	return fmt.Sprintf("https://github.com/chill-institute/chill-cli/releases/download/v%s/%s", version, name)
 }
 
-// Checksums maps asset names to lowercase hex SHA-256 digests.
 type Checksums map[string]string
 
-// ParseChecksums reads a sha256sum-style manifest.
 func ParseChecksums(r io.Reader) (Checksums, error) {
 	sums := Checksums{}
 	scanner := bufio.NewScanner(r)
@@ -78,7 +69,6 @@ func ParseChecksums(r io.Reader) (Checksums, error) {
 	return sums, nil
 }
 
-// ReadChecksums parses the manifest at path.
 func ReadChecksums(path string) (Checksums, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -90,7 +80,6 @@ func ReadChecksums(path string) (Checksums, error) {
 	return ParseChecksums(f)
 }
 
-// Digest returns the manifest digest for name.
 func (c Checksums) Digest(name string) (string, error) {
 	digest, ok := c[name]
 	if !ok {
@@ -99,7 +88,6 @@ func (c Checksums) Digest(name string) (string, error) {
 	return digest, nil
 }
 
-// VerifyFile checks that the file at path matches the manifest entry for name.
 func (c Checksums) VerifyFile(name, path string) error {
 	want, err := c.Digest(name)
 	if err != nil {

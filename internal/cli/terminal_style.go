@@ -46,11 +46,7 @@ func isUnsafeTerminalRune(char rune) bool {
 	return unicode.IsControl(char) || unicode.Is(unicode.Cf, char)
 }
 
-// escapeUnsafeJSONRunes rewrites C1 controls and format characters in encoded
-// JSON as \uXXXX escapes. encoding/json escapes ASCII controls but passes
-// U+0080 and above through, so hosted strings could otherwise reach a
-// terminal as raw control or bidi characters. Non-ASCII runes only occur
-// inside JSON strings, so the output decodes to the same values.
+// SAFETY: escapes C1 controls and format characters so hosted strings cannot reach a terminal as raw control or bidi characters.
 func escapeUnsafeJSONRunes(encoded []byte) []byte {
 	if bytes.IndexFunc(encoded, isUnsafeNonASCIIRune) < 0 {
 		return encoded

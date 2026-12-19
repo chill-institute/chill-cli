@@ -43,8 +43,6 @@ func TestRootCommandIncludesSchemaTopLevelCommand(t *testing.T) {
 	}
 }
 
-// The registry is hand-written; this keeps it in step with the flags each
-// command actually accepts.
 func TestCommandSchemasMatchCommandTree(t *testing.T) {
 	t.Parallel()
 
