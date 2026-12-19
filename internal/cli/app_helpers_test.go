@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -128,22 +127,6 @@ func TestLoadConfigAllowsStoredLoopbackHTTPURL(t *testing.T) {
 	}
 	if cfg.APIBaseURL != "http://127.0.0.1:8080" {
 		t.Fatalf("APIBaseURL = %q", cfg.APIBaseURL)
-	}
-}
-
-func TestReadLinePropagatesPromptWriteError(t *testing.T) {
-	t.Parallel()
-
-	boom := errors.New("boom")
-	app := &appContext{
-		opts:   &appOptions{output: outputJSON},
-		stdin:  strings.NewReader("token\n"),
-		stdout: &bytes.Buffer{},
-		stderr: failingWriter{err: boom},
-	}
-
-	if _, err := app.readLine("token: "); !errors.Is(err, boom) {
-		t.Fatalf("readLine() error = %v, want %v", err, boom)
 	}
 }
 

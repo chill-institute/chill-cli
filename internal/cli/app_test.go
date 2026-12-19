@@ -23,29 +23,6 @@ func (fn roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error)
 	return fn(request)
 }
 
-func TestReadLineTrimsInput(t *testing.T) {
-	t.Parallel()
-
-	stderr := &strings.Builder{}
-	app := &appContext{
-		opts:   &appOptions{output: outputJSON},
-		stdin:  strings.NewReader(" token-123 \n"),
-		stdout: &strings.Builder{},
-		stderr: stderr,
-	}
-
-	line, err := app.readLine("token: ")
-	if err != nil {
-		t.Fatalf("readLine() error = %v", err)
-	}
-	if line != "token-123" {
-		t.Fatalf("line = %q", line)
-	}
-	if stderr.String() != "token: " {
-		t.Fatalf("prompt = %q", stderr.String())
-	}
-}
-
 func TestReadSecretLineHidesAndTrimsInput(t *testing.T) {
 	t.Parallel()
 

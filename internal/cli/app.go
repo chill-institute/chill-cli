@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -300,18 +299,6 @@ func (app *appContext) writeDryRunPreview(commandID string, procedure string, au
 
 func (app *appContext) writeLocalDryRunPreview(commandID string, request any) error {
 	return app.writeDryRunPreview(commandID, "", rpc.AuthNone, request)
-}
-
-func (app *appContext) readLine(prompt string) (string, error) {
-	if _, err := fmt.Fprint(app.stderr, prompt); err != nil {
-		return "", err
-	}
-	reader := bufio.NewReader(app.stdin)
-	line, err := reader.ReadString('\n')
-	if err != nil && err != io.EOF {
-		return "", err
-	}
-	return strings.TrimSpace(line), nil
 }
 
 func (app *appContext) readSecretLine(prompt string) (string, error) {
