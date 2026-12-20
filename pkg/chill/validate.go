@@ -23,6 +23,19 @@ func invalid(code string, format string, args ...any) error {
 	return &ValidationError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
+// ParseSearchWait maps a wait mode to its SearchWait enum value. Blank input
+// defaults to SEARCH_WAIT_ALL.
+func ParseSearchWait(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "all":
+		return "SEARCH_WAIT_ALL", nil
+	case "fastest":
+		return "SEARCH_WAIT_FASTEST", nil
+	default:
+		return "", invalid("invalid_search_wait", "search wait must be all or fastest")
+	}
+}
+
 // NormalizeIndexerID validates an opaque search indexer ID.
 func NormalizeIndexerID(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)

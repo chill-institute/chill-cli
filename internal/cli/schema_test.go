@@ -422,6 +422,56 @@ func TestSchemaProcedureSearchReturnsMetadata(t *testing.T) {
 	}
 }
 
+func TestSearchSchemasExposeWaitAndCompletion(t *testing.T) {
+	t.Parallel()
+
+	for _, commandID := range []string{"search", "user search"} {
+		entry := commandSchemaForTest(t, commandID)
+		assertInputNotUnconditionallyRequired(t, entry, "wait")
+		for _, input := range entry.Inputs {
+			if input.Name == "wait" {
+				if input.Type != "string" {
+					t.Fatalf("%s wait type = %q, want string", commandID, input.Type)
+				}
+				if !strings.Contains(input.Description, "all|fastest") {
+					t.Fatalf("%s wait description = %q, want all|fastest", commandID, input.Description)
+				}
+			}
+		}
+	}
+
+	procedure := procedureSchemaRegistry[procedureUserSearch]
+	foundWait := false
+	for _, input := range procedure.Inputs {
+		if input.Name == "wait" {
+			foundWait = true
+			if input.Type != "string" || input.Required {
+				t.Fatalf("procedure wait input = %#v, want optional string", input)
+			}
+			if !strings.Contains(input.Description, "SEARCH_WAIT_FASTEST") {
+				t.Fatalf("procedure wait description = %q, want SEARCH_WAIT_FASTEST", input.Description)
+			}
+		}
+	}
+	if !foundWait {
+		t.Fatalf("procedure inputs = %#v, want wait", procedure.Inputs)
+	}
+
+	response := typeSchemaRegistry[typeSearchResponse]
+	foundCompletion := false
+	for _, field := range response.Fields {
+		if field.Name == "completion" {
+			foundCompletion = true
+			if field.Type != "string" || field.JSONName != "completion" || field.Repeated || field.Optional {
+				t.Fatalf("completion field = %#v, want required string completion", field)
+			}
+		}
+	}
+	if !foundCompletion {
+		t.Fatalf("SearchResponse fields = %#v, want completion", response.Fields)
+	}
+}
+
 func TestSchemaTypeSearchResponseReturnsIndexerStats(t *testing.T) {
 	t.Parallel()
 

@@ -52,17 +52,19 @@ chilly user download-folder
 
 	var query string
 	var indexerID string
+	var searchWait string
 	var searchFields string
 	searchCommand := &cobra.Command{
 		Use:   "search",
 		Short: "Search using your saved profile settings",
 		Long:  "Alias for the top-level search command under the user namespace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSearch(app, query, indexerID, searchFields)
+			return runSearch(app, query, indexerID, searchFields, searchWait)
 		},
 	}
 	searchCommand.Flags().StringVar(&query, "query", "", "search query")
 	searchCommand.Flags().StringVar(&indexerID, "indexer-id", "", "optional indexer id")
+	searchCommand.Flags().StringVar(&searchWait, "wait", "all", searchWaitFlagDescription)
 	searchCommand.Flags().StringVar(&searchFields, "fields", "", "comma-separated field paths to include in the output")
 	command.AddCommand(searchCommand)
 

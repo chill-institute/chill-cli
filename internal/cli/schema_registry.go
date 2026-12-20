@@ -310,6 +310,7 @@ var commandSchemaRegistry = map[string]schemaEntry{
 		Inputs: appendInputs(
 			schemaInput{Name: "query", Type: "string", Required: true, Description: "search query"},
 			schemaInput{Name: "indexer-id", Type: "string", Description: "optional indexer id; prefer one indexer at a time for agent workflows"},
+			schemaInput{Name: "wait", Type: "string", Description: searchWaitFlagDescription},
 			schemaInput{Name: "fields", Type: "string", Description: "comma-separated field paths to include in the output"},
 		),
 	},
@@ -493,6 +494,7 @@ var commandSchemaRegistry = map[string]schemaEntry{
 		Inputs: appendInputs(
 			schemaInput{Name: "query", Type: "string", Required: true, Description: "search query"},
 			schemaInput{Name: "indexer-id", Type: "string", Description: "optional indexer id"},
+			schemaInput{Name: "wait", Type: "string", Description: searchWaitFlagDescription},
 			schemaInput{Name: "fields", Type: "string", Description: "comma-separated field paths to include in the output"},
 		),
 	},
@@ -829,6 +831,7 @@ var procedureSchemaRegistry = map[string]schemaEntry{
 		Inputs: []schemaInput{
 			{Name: "query", Type: "string", Required: true, Description: "search query"},
 			{Name: "indexer_id", Type: "string", Description: "optional indexer id"},
+			{Name: "wait", Type: "string", Description: "optional SearchWait enum: SEARCH_WAIT_ALL or SEARCH_WAIT_FASTEST; omitted uses SEARCH_WAIT_ALL"},
 		},
 	},
 }
@@ -1022,6 +1025,7 @@ var typeSchemaRegistry = map[string]schemaType{
 			schemaFieldFor("sort_by", "string"),
 			schemaFieldFor("sort_direction", "string"),
 			optionalSchemaField("smart_search", "boolean"),
+			optionalSchemaField("search_redesign", "boolean"),
 		},
 	},
 	"chill.v4.TVShow": {
@@ -1178,6 +1182,7 @@ var typeSchemaRegistry = map[string]schemaType{
 			schemaFieldFor("enabled", "boolean"),
 			repeatedSchemaField("tags", "string"),
 			optionalSchemaField("status", "string"),
+			schemaFieldFor("logo_url", "string"),
 		},
 	},
 	"chill.v4.UserProfile": {
@@ -1246,6 +1251,7 @@ var typeSchemaRegistry = map[string]schemaType{
 			schemaFieldFor("query", "string"),
 			repeatedSchemaField("results", typeSearchResult),
 			repeatedSchemaField("indexer_stats", typeIndexerStat),
+			schemaFieldFor("completion", "string"),
 		},
 	},
 	typeIndexerStat: {
