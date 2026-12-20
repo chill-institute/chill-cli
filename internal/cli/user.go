@@ -59,7 +59,7 @@ chilly user download-folder
 		Short: "Search using your saved profile settings",
 		Long:  "Alias for the top-level search command under the user namespace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSearch(app, query, indexerID, searchFields, searchWait)
+			return runSearch(app, query, indexerID, searchFields, searchWait, cmd.Flags().Changed("wait"))
 		},
 	}
 	searchCommand.Flags().StringVar(&query, "query", "", "search query")

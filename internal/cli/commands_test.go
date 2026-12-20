@@ -302,13 +302,14 @@ func TestSearchWaitFlag(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name string
-		args []string
-		want string
+		name    string
+		args    []string
+		want    string
+		present bool
 	}{
-		{"absent defaults to all", nil, "SEARCH_WAIT_ALL"},
-		{"all", []string{"--wait", "all"}, "SEARCH_WAIT_ALL"},
-		{"fastest", []string{"--wait", "fastest"}, "SEARCH_WAIT_FASTEST"},
+		{"absent omits wait", nil, "", false},
+		{"all", []string{"--wait", "all"}, "SEARCH_WAIT_ALL", true},
+		{"fastest", []string{"--wait", "fastest"}, "SEARCH_WAIT_FASTEST", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -338,8 +339,12 @@ func TestSearchWaitFlag(t *testing.T) {
 				if request.err != nil {
 					t.Fatalf("%v: decode payload: %v", command, request.err)
 				}
-				if request.payload["wait"] != tc.want {
-					t.Fatalf("%v: wait = %v, want %q", command, request.payload["wait"], tc.want)
+				wait, present := request.payload["wait"]
+				if present != tc.present {
+					t.Fatalf("%v: wait present = %t, want %t", command, present, tc.present)
+				}
+				if tc.present && wait != tc.want {
+					t.Fatalf("%v: wait = %v, want %q", command, wait, tc.want)
 				}
 			}
 		})

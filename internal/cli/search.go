@@ -29,7 +29,7 @@ chilly search --query "dune" --wait fastest --output json
 chilly search --query "dune" --fields results.title --output json
 `),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSearch(app, query, indexerID, fields, wait)
+			return runSearch(app, query, indexerID, fields, wait, cmd.Flags().Changed("wait"))
 		},
 	}
 
@@ -40,7 +40,7 @@ chilly search --query "dune" --fields results.title --output json
 	return command
 }
 
-func runSearch(app *appContext, query string, indexerID string, fields string, wait string) error {
+func runSearch(app *appContext, query string, indexerID string, fields string, wait string, waitSet bool) error {
 	trimmedQuery := strings.TrimSpace(query)
 	if trimmedQuery == "" {
 		return usageError("missing_query", "--query is required")
@@ -70,9 +70,12 @@ func runSearch(app *appContext, query string, indexerID string, fields string, w
 		return err
 	}
 
-	payload := map[string]any{"query": trimmedQuery, "wait": normalizedWait}
+	payload := map[string]any{"query": trimmedQuery}
 	if normalizedIndexerID != "" {
 		payload["indexer_id"] = normalizedIndexerID
+	}
+	if waitSet {
+		payload["wait"] = normalizedWait
 	}
 
 	response, err := app.callRPC(
