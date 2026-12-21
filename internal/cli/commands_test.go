@@ -293,6 +293,140 @@ func TestSearchCommandRejectsUnsafeIndexerID(t *testing.T) {
 	}
 }
 
+func TestSearchWaitFlag(t *testing.T) {
+	t.Parallel()
+
+	type capturedRequest struct {
+		payload map[string]any
+		err     error
+	}
+
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		want    string
+		present bool
+	}{
+		{"absent omits wait", nil, "", false},
+		{"all", []string{"--wait", "all"}, "SEARCH_WAIT_ALL", true},
+		{"fastest", []string{"--wait", "fastest"}, "SEARCH_WAIT_FASTEST", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			for _, command := range [][]string{{"search"}, {"user", "search"}} {
+				captured := make(chan capturedRequest, 1)
+				server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+					var payload map[string]any
+					err := json.NewDecoder(request.Body).Decode(&payload)
+					captured <- capturedRequest{payload: payload, err: err}
+					if err != nil {
+						http.Error(writer, err.Error(), http.StatusBadRequest)
+						return
+					}
+					_, _ = writer.Write([]byte(`{"query":"dune","results":[]}`))
+				}))
+				app := failoverTestApp(t, server.URL)
+				args := append([]string{"--config", app.opts.configPath}, command...)
+				args = append(args, "--query", "dune")
+				args = append(args, tc.args...)
+				var stdout, stderr bytes.Buffer
+				code := Run(args, nil, &stdout, &stderr)
+				request := <-captured
+				server.Close()
+				if code != int(exitCodeSuccess) {
+					t.Fatalf("%v: exit %d, stderr %q", command, code, stderr.String())
+				}
+				if request.err != nil {
+					t.Fatalf("%v: decode payload: %v", command, request.err)
+				}
+				wait, present := request.payload["wait"]
+				if present != tc.present {
+					t.Fatalf("%v: wait present = %t, want %t", command, present, tc.present)
+				}
+				if tc.present && wait != tc.want {
+					t.Fatalf("%v: wait = %v, want %q", command, wait, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchWaitRejectsInvalidValue(t *testing.T) {
+	t.Parallel()
+
+	for _, command := range [][]string{{"search"}, {"user", "search"}} {
+		args := append([]string{}, command...)
+		args = append(args, "--query", "dune", "--wait", "slow", "--output", "json")
+		var stdout, stderr bytes.Buffer
+		exitCode := Run(args, strings.NewReader(""), &stdout, &stderr)
+		if exitCode != int(exitCodeUsage) {
+			t.Fatalf("%v: exitCode = %d, want %d", command, exitCode, exitCodeUsage)
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("%v: stdout = %q, want empty", command, stdout.String())
+		}
+		var output map[string]any
+		if err := json.Unmarshal(stderr.Bytes(), &output); err != nil {
+			t.Fatalf("%v: json.Unmarshal(stderr) error = %v", command, err)
+		}
+		if output["code"] != "invalid_search_wait" {
+			t.Fatalf("%v: code = %v, want %q", command, output["code"], "invalid_search_wait")
+		}
+		message, _ := output["message"].(string)
+		if !strings.Contains(message, "all or fastest") {
+			t.Fatalf("%v: message = %q, want all or fastest", command, message)
+		}
+	}
+}
+
+func TestSearchCommandPartialCompletion(t *testing.T) {
+	t.Parallel()
+
+	fixture := `{"query":"dune","results":[{"title":"Dune"}],"completion":"SEARCH_COMPLETION_PARTIAL"}`
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = writer.Write([]byte(fixture))
+	}))
+	defer server.Close()
+	app := failoverTestApp(t, server.URL)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"--config", app.opts.configPath, "search", "--query", "dune", "--wait", "fastest", "--output", "json"}, nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("json exit %d: %s", code, stderr.String())
+	}
+	var output map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &output); err != nil {
+		t.Fatalf("json.Unmarshal(stdout) error = %v", err)
+	}
+	if output["completion"] != "SEARCH_COMPLETION_PARTIAL" {
+		t.Fatalf("completion = %v, want %q", output["completion"], "SEARCH_COMPLETION_PARTIAL")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"--config", app.opts.configPath, "search", "--query", "dune", "--wait", "fastest", "--fields", "results.title,completion", "--output", "json"}, nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("fields exit %d: %s", code, stderr.String())
+	}
+	output = nil
+	if err := json.Unmarshal(stdout.Bytes(), &output); err != nil {
+		t.Fatalf("json.Unmarshal(filtered stdout) error = %v", err)
+	}
+	if output["completion"] != "SEARCH_COMPLETION_PARTIAL" {
+		t.Fatalf("filtered completion = %v, want %q", output["completion"], "SEARCH_COMPLETION_PARTIAL")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"--config", app.opts.configPath, "search", "--query", "dune", "--wait", "fastest", "--output", "pretty"}, nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("pretty exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stripANSI(stdout.String()), "1. Dune") {
+		t.Fatalf("pretty stdout = %q, want result", stdout.String())
+	}
+	if !strings.Contains(stripANSI(stderr.String()), "--wait all") {
+		t.Fatalf("pretty stderr = %q, want partial completion warning", stderr.String())
+	}
+}
+
 func TestSearchCommandFieldsFiltersResponse(t *testing.T) {
 	t.Parallel()
 

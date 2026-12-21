@@ -132,6 +132,49 @@ func TestRenderSearchPretty(t *testing.T) {
 	}
 }
 
+func TestSearchWarningPartialCompletion(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		payload     map[string]any
+		resultCount int
+		want        string
+	}{
+		{
+			name:        "partial with results",
+			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL"},
+			resultCount: 1,
+			want:        "Partial results. Use --wait all to wait for every tracker.",
+		},
+		{
+			name:        "partial without results",
+			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL"},
+			resultCount: 0,
+			want:        "Partial results. Use --wait all to wait for every tracker.",
+		},
+		{
+			name:        "partial with only failed trackers reported",
+			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL", "indexerStats": []any{map[string]any{"error": "timeout"}}},
+			resultCount: 0,
+			want:        "Partial results. Use --wait all to wait for every tracker.",
+		},
+		{
+			name:        "final is not partial",
+			payload:     map[string]any{"completion": "SEARCH_COMPLETION_FINAL"},
+			resultCount: 0,
+			want:        "",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := searchWarning(tc.payload, tc.resultCount); got != tc.want {
+				t.Fatalf("searchWarning() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRenderSearchPrettyEmptyResults(t *testing.T) {
 	t.Parallel()
 

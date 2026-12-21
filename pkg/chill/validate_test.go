@@ -12,6 +12,9 @@ func TestValidatorsRejectHostileInput(t *testing.T) {
 		run  func() error
 		code string
 	}{
+		{"search wait unknown", func() error { _, err := ParseSearchWait("slow"); return err }, "invalid_search_wait"},
+		{"search wait control", func() error { _, err := ParseSearchWait("all\x00"); return err }, "invalid_search_wait"},
+		{"search wait unspecified", func() error { _, err := ParseSearchWait("SEARCH_WAIT_UNSPECIFIED"); return err }, "invalid_search_wait"},
 		{"indexer traversal", func() error { _, err := NormalizeIndexerID("../yts"); return err }, "invalid_indexer_id"},
 		{"indexer encoded", func() error { _, err := NormalizeIndexerID("yts%2f"); return err }, "invalid_indexer_id"},
 		{"indexer empty", func() error { _, err := NormalizeIndexerID("  "); return err }, "missing_indexer_id"},
@@ -65,7 +68,13 @@ func TestValidatorsNormalizeAcceptedInput(t *testing.T) {
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	}
-	got, err := NormalizeIndexerID(" yts ")
+	got, err := ParseSearchWait("")
+	check(got, err, "SEARCH_WAIT_ALL")
+	got, err = ParseSearchWait(" ALL ")
+	check(got, err, "SEARCH_WAIT_ALL")
+	got, err = ParseSearchWait("Fastest")
+	check(got, err, "SEARCH_WAIT_FASTEST")
+	got, err = NormalizeIndexerID(" yts ")
 	check(got, err, "yts")
 	got, err = NormalizeTransferURL(" MAGNET:?xt=urn:btih:abc ")
 	check(got, err, "MAGNET:?xt=urn:btih:abc")

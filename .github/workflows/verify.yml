@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: chill-institute/chill-contracts
-          ref: 9a4aed2e9779faa66ab125b9f53984c9c9b0cce3 # v3.8.0
+          ref: 0251e32ff193c7ccc317ceea2ecf6ceac61bd923 # search-redesign wait contracts
           path: .contracts/chill-contracts
           persist-credentials: false
 

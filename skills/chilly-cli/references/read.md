@@ -4,12 +4,16 @@ Start wide enough to find IDs, then rerun narrowly with `--fields`.
 
 ## Search
 
-Check `indexerStats[].error` even on exit 0. If any tracker failed, flag the
+Check `indexerStats[].error` and `completion` even on exit 0. If
+`completion` is `SEARCH_COMPLETION_PARTIAL` or any tracker failed, flag the
 results as incomplete or retry an empty search. Keep raw errors out of replies.
 
 - Indexers: `chilly user indexers --fields indexers.id,indexers.name,indexers.tags,indexers.status --output json`
 - One indexer: `chilly search --query "dune" --indexer-id yts --fields results.title --output json`
+- Fastest: `chilly search --query "dune" --wait fastest --fields results.title,completion --output json`
 - Streamed: `chilly search --query "dune" --fields results.title,results.release_info.bit_depth --output ndjson`
+- `--wait` takes `all` (default) or `fastest`; `fastest` returns partial results
+  at quorum.
 - `--indexer-id` is opaque; values with `/`, `?`, `#`, `%`, or `..` fail
   locally.
 

@@ -38,6 +38,11 @@ func searchWarning(payload map[string]any, resultCount int) string {
 		}
 	}
 
+	completion, _ := stringValue(payload, "completion")
+	if completion == "SEARCH_COMPLETION_PARTIAL" {
+		return "Partial results. Use --wait all to wait for every tracker."
+	}
+
 	switch {
 	case failed == 0:
 		return ""
