@@ -39,19 +39,17 @@ func searchWarning(payload map[string]any, resultCount int) string {
 	}
 
 	completion, _ := stringValue(payload, "completion")
-	partial := completion == "SEARCH_COMPLETION_PARTIAL"
+	if completion == "SEARCH_COMPLETION_PARTIAL" {
+		return "Partial results. Use --wait all to wait for every tracker."
+	}
 
 	switch {
-	case failed == 0 && !partial:
+	case failed == 0:
 		return ""
-	case resultCount > 0 && partial:
-		return "Results may be incomplete. Search returned before all trackers finished."
 	case resultCount > 0:
 		return "Results may be incomplete. Some trackers failed."
-	case failed == len(stats) && failed > 0:
+	case failed == len(stats):
 		return "All trackers failed. Try again later."
-	case partial:
-		return "Search returned before all trackers finished. Try again later."
 	default:
 		return "Some trackers failed. Try again later."
 	}

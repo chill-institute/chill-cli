@@ -145,19 +145,19 @@ func TestSearchWarningPartialCompletion(t *testing.T) {
 			name:        "partial with results",
 			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL"},
 			resultCount: 1,
-			want:        "Results may be incomplete. Search returned before all trackers finished.",
+			want:        "Partial results. Use --wait all to wait for every tracker.",
 		},
 		{
 			name:        "partial without results",
 			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL"},
 			resultCount: 0,
-			want:        "Search returned before all trackers finished. Try again later.",
+			want:        "Partial results. Use --wait all to wait for every tracker.",
 		},
 		{
-			name:        "partial with all trackers failed",
+			name:        "partial with only failed trackers reported",
 			payload:     map[string]any{"completion": "SEARCH_COMPLETION_PARTIAL", "indexerStats": []any{map[string]any{"error": "timeout"}}},
 			resultCount: 0,
-			want:        "All trackers failed. Try again later.",
+			want:        "Partial results. Use --wait all to wait for every tracker.",
 		},
 		{
 			name:        "final is not partial",

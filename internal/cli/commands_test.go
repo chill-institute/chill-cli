@@ -422,7 +422,7 @@ func TestSearchCommandPartialCompletion(t *testing.T) {
 	if !strings.Contains(stripANSI(stdout.String()), "1. Dune") {
 		t.Fatalf("pretty stdout = %q, want result", stdout.String())
 	}
-	if !strings.Contains(stripANSI(stderr.String()), "Search returned before all trackers finished.") {
+	if !strings.Contains(stripANSI(stderr.String()), "--wait all") {
 		t.Fatalf("pretty stderr = %q, want partial completion warning", stderr.String())
 	}
 }

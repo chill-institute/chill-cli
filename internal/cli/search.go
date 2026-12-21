@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const searchWaitFlagDescription = "how long to wait for trackers: all|fastest; fastest returns partial results at quorum"
+const searchWaitFlagDescription = "wait for trackers: all|fastest (fastest may return partial results)"
 
 func newSearchCommand(app *appContext) *cobra.Command {
 	var query string
