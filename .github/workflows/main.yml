@@ -98,7 +98,7 @@ jobs:
 
       - name: Tag next release
         id: semantic_release
-        uses: chill-institute/.github/.github/actions/release@cf0b53f4b41b91844546ce62c38b2924ba93bec8 # v1.2.3
+        uses: chill-institute/.github/.github/actions/release@51681b0f4ebfcab692e7313b84ba002306b2860c # v1.2.4
         with:
           client-id: ${{ vars.CHILL_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CHILL_CI_APP_PRIVATE_KEY }}
