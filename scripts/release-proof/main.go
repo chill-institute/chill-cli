@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/chill-institute/chill-cli/v2/internal/releaseassets"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func main() {
